@@ -7,7 +7,7 @@ Author: ChemData & AI Consulting Ltd
 import os
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
-from pyspark.sql.types import TimestampType
+from pyspark.sql.types import StringType, TimestampType
 from delta import configure_spark_with_delta_pip
 from delta.tables import DeltaTable
 
@@ -27,7 +27,7 @@ def build_spark_session(app_name: str = "EnergyLakehouseEngine") -> SparkSession
 
 def process_bronze_to_silver(spark: SparkSession, raw_json_path: str, silver_path: str):
     """
-    Silver Layer: Schema validation, cleansing, and record hash computation.
+    Silver Layer: Schema validation, cleansing, deduplication, and deterministic CDC hash calculation.
     """
     df_raw = spark.read.json(raw_json_path)
 
@@ -58,13 +58,13 @@ def process_bronze_to_silver(spark: SparkSession, raw_json_path: str, silver_pat
 
 def sync_silver_to_gold_scd2(spark: SparkSession, silver_path: str, gold_path: str):
     """
-    Gold Layer: Implements SCD Type 2 merge pattern.
+    Gold Layer: Implements production single-pass atomic SCD Type 2 MERGE pattern.
     Preserves audit history with valid_from, valid_to, and is_current flags.
     """
     df_updates = spark.read.format("delta").load(silver_path)
     now_ts = F.current_timestamp()
 
-    # Initial load if Gold table does not exist
+    # Initial load: initialize Gold table if it does not exist
     if not DeltaTable.isDeltaTable(spark, gold_path):
         (
             df_updates.select(
@@ -80,40 +80,71 @@ def sync_silver_to_gold_scd2(spark: SparkSession, silver_path: str, gold_path: s
         return
 
     delta_gold = DeltaTable.forPath(spark, gold_path)
-    gold_active = delta_gold.toDF().filter(F.col("is_current") == True)
 
-    # Identify records whose monitored attributes changed
-    changed_records = (
-        df_updates.alias("updates")
-        .join(gold_active.alias("gold"), on="customer_id", how="inner")
-        .filter(F.col("updates.hash_diff") != F.col("gold.hash_diff"))
-        .select("updates.*")
-    )
-
-    # Step 1: Expire previous active records (set valid_to, is_current=False)
-    delta_gold.alias("target").merge(
-        source=changed_records.alias("src"),
-        condition="target.customer_id = src.customer_id AND target.is_current = true",
-    ).whenMatchedUpdate(
-        set={"is_current": F.lit(False), "valid_to": now_ts}
-    ).execute()
-
-    # Step 2: Insert new customer records or newly changed active revisions
-    new_and_changed = (
-        df_updates.alias("u")
-        .join(
-            delta_gold.toDF().filter(F.col("is_current") == True).alias("g"),
-            on=(F.col("u.customer_id") == F.col("g.customer_id"))
-            & (F.col("u.hash_diff") == F.col("g.hash_diff")),
-            how="left_anti",
-        )
+    # 1. Fetch currently active Gold records
+    df_gold_active = (
+        delta_gold.toDF()
+        .filter(F.col("is_current") == True)
         .select(
-            "u.customer_id", "u.email", "u.tariff_type", "u.consent_marketing", "u.hash_diff"
+            F.col("customer_id").alias("gold_customer_id"),
+            F.col("hash_diff").alias("gold_hash_diff"),
         )
-        .withColumn("valid_from", now_ts)
-        .withColumn("valid_to", F.lit(None).cast(TimestampType()))
-        .withColumn("is_current", F.lit(True))
     )
 
-    new_and_changed.write.format("delta").mode("append").save(gold_path)
+    # 2. Filter incoming Silver updates: only process net-new IDs or modified records
+    df_candidates = (
+        df_updates.alias("src")
+        .join(
+            df_gold_active.alias("tgt"),
+            on=F.col("src.customer_id") == F.col("tgt.gold_customer_id"),
+            how="left",
+        )
+        .filter(
+            F.col("tgt.gold_customer_id").isNull()
+            | (F.col("src.hash_diff") != F.col("tgt.gold_hash_diff"))
+        )
+        .select("src.*")
+    )
+
+    # 3. Construct staging union:
+    # A) Keyed rows (merge_key = customer_id) to match and expire outdated active records
+    df_staged_updates = df_candidates.withColumn("merge_key", F.col("customer_id"))
+
+    # B) Unkeyed rows (merge_key = NULL) to bypass match and force insert of new active revisions
+    df_staged_inserts = df_candidates.withColumn("merge_key", F.lit(None).cast(StringType()))
+
+    df_staged_union = df_staged_updates.unionByName(df_staged_inserts)
+
+    # 4. Atomic single-pass Delta Lake MERGE
+    (
+        delta_gold.alias("target")
+        .merge(
+            source=df_staged_union.alias("source"),
+            condition=(
+                (F.col("target.customer_id") == F.col("source.merge_key"))
+                & (F.col("target.is_current") == True)
+                & (F.col("target.hash_diff") != F.col("source.hash_diff"))
+            ),
+        )
+        .whenMatchedUpdate(
+            set={
+                "is_current": F.lit(False),
+                "valid_to": now_ts,
+            }
+        )
+        .whenNotMatchedInsert(
+            condition=F.col("source.merge_key").isNull(),
+            values={
+                "customer_id": F.col("source.customer_id"),
+                "email": F.col("source.email"),
+                "tariff_type": F.col("source.tariff_type"),
+                "consent_marketing": F.col("source.consent_marketing"),
+                "hash_diff": F.col("source.hash_diff"),
+                "valid_from": now_ts,
+                "valid_to": F.lit(None).cast(TimestampType()),
+                "is_current": F.lit(True),
+            },
+        )
+        .execute()
+    )
     
