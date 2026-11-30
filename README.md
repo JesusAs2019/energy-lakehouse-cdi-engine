@@ -99,14 +99,14 @@ energy-lakehouse-cdi-engine/
 ├── .gitignore                        # Standard Spark/Delta/Python ignore matrix
 └── README.md                         # Architecture and runbook documentation
 
----
+```
 
 ## Engineering Environment & Prerequisites
 
 * **Runtime**: Python 3.10+ (tested on Python 3.12).
 * **Java Virtual Machine**: OpenJDK 17.
 * **OS Compatibility**: Linux, macOS, and Windows 11 (requires `winutils.exe` and `hadoop.dll` for local Hadoop filesystem interaction).
-
+```
 ### Windows Configuration Note
 Ensure `HADOOP_HOME` is defined and points to your Hadoop bin folder:
 ```powershell
