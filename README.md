@@ -78,8 +78,6 @@ v
   * Compiles eligible activation cohorts into dispatch-ready CSV structures.
   * Generates an accompanying `.manifest.json` containing row counts, UTC batch IDs, and a SHA-256 integrity checksum to prevent in-flight tampering or truncated transfers over SFTP.
 
-```
-
 ## Repository Structure
 ```
 energy-lakehouse-cdi-engine/
@@ -102,13 +100,13 @@ energy-lakehouse-cdi-engine/
 ```
 
 ## Engineering Environment & Prerequisites
-
+```
 * **Runtime**: Python 3.10+ (tested on Python 3.12).
 * **Java Virtual Machine**: OpenJDK 17.
 * **OS Compatibility**: Linux, macOS, and Windows 11 (requires `winutils.exe` and `hadoop.dll` for local Hadoop filesystem interaction).
 ```
 ### Windows Configuration Note
-
+```
 Ensure `HADOOP_HOME` is defined and points to your Hadoop bin folder:
 ```powershell
 $env:HADOOP_HOME = "C:\hadoop"
