@@ -9,14 +9,19 @@
 A reference implementation of a production-grade Customer Data Integration (CDI) and Activation Engine designed for the UK energy retail sector. 
 
 The repository provides end-to-end architectures for two core production components:
-1. **Project A — Medallion Lakehouse Engine**: Delta Lake ACID lakehouse implementing deterministic SHA-256 Change Data Capture (CDC) and Slowly Changing Dimensions (SCD Type 2) historical auditing.
-2. **Project B — BNA Customer Arbitration & Activation Engine**: Regulatory arbitration service implementing Priority Services Register (PSR) protections, GDPR marketing consent enforcement, 30-day cross-channel fatigue cooldowns, and cryptographically verified outbound SFTP delivery manifests.
 
----
+1. **Project A — Medallion Lakehouse Engine**:
+2. 
+3.  Delta Lake ACID lakehouse implementing deterministic SHA-256 Change Data Capture (CDC) and Slowly Changing Dimensions (SCD Type 2) historical auditing.
+4.  
+5. **Project B — BNA Customer Arbitration & Activation Engine**:
+6. 
+7.  Regulatory arbitration service implementing Priority Services Register (PSR) protections, GDPR marketing consent enforcement, 30-day cross-channel fatigue cooldowns, and cryptographically verified outbound SFTP delivery manifests.
+
+```
 
 ## Architecture Overview
-
-
+```
 [ INGESTION & MEDALLION LAKEHOUSE ]
 +-------------------------+      +-------------------------+      +-------------------------+
 |      Bronze Layer       |      |      Silver Layer       |      |       Gold Layer        |
@@ -43,13 +48,16 @@ v
 |  - Nonce & Batch Serialization  |
 +---------------------------------+
 
----
+```
 
 ## Core Capabilities
-
+```
 ### Project A: Medallion Lakehouse Engine (`src/pipelines/medallion_scd2.py`)
-* **Bronze Layer**: Raw payload ingestion with zero data-loss ingestion guarantees.
-* **Silver Layer**: Data cleansing, structural casing standardisation, timestamp alignment, and calculation of a deterministic 256-bit hash (`hash_diff`) across monitored business attributes (`email`, `tariff_type`, `consent_marketing`).
+
+* **Bronze Layer**:
+  * Raw payload ingestion with zero data-loss ingestion guarantees.
+* **Silver Layer**:
+  * Data cleansing, structural casing standardisation, timestamp alignment, and calculation of a deterministic 256-bit hash (`hash_diff`) across monitored business attributes (`email`, `tariff_type`, `consent_marketing`).
 * **Gold Layer (SCD Type 2)**:
   * Two-stage atomic Delta Lake `MERGE` operation.
   * Closes previously active records (`is_current = false`, `valid_to = current_timestamp()`) upon identifying hash mutations.
@@ -57,6 +65,7 @@ v
   * Full point-in-time time-travel capability with sub-query transaction isolation.
 
 ### Project B: BNA Arbitration & SFTP Manifest Engine (`src/pipelines/bna_activation.py`)
+
 * **Domain Model Validation**: Enforces strict UK utility data structures using Pydantic V2:
   * 13-digit standard Electricity Profile Class/Line Core (`MPAN`).
   * 6-to-10 digit Gas Meter Point Reference Number (`MPRN`).
@@ -69,10 +78,10 @@ v
   * Compiles eligible activation cohorts into dispatch-ready CSV structures.
   * Generates an accompanying `.manifest.json` containing row counts, UTC batch IDs, and a SHA-256 integrity checksum to prevent in-flight tampering or truncated transfers over SFTP.
 
----
+```
 
 ## Repository Structure
-
+```
 energy-lakehouse-cdi-engine/
 │
 ├── src/
