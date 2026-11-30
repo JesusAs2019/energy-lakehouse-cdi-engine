@@ -18,7 +18,7 @@ The repository provides end-to-end architectures for two core production compone
 6. 
 7.  Regulatory arbitration service implementing Priority Services Register (PSR) protections, GDPR marketing consent enforcement, 30-day cross-channel fatigue cooldowns, and cryptographically verified outbound SFTP delivery manifests.
 
-```
+
 
 ## Architecture Overview
 ```
@@ -51,7 +51,7 @@ v
 ```
 
 ## Core Capabilities
-```
+
 ### Project A: Medallion Lakehouse Engine (`src/pipelines/medallion_scd2.py`)
 
 * **Bronze Layer**:
@@ -81,7 +81,7 @@ v
 ```
 
 ## Repository Structure
-```
+
 energy-lakehouse-cdi-engine/
 │
 ├── src/
