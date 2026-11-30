@@ -81,7 +81,7 @@ v
 ```
 
 ## Repository Structure
-
+```
 energy-lakehouse-cdi-engine/
 │
 ├── src/
@@ -108,6 +108,7 @@ energy-lakehouse-cdi-engine/
 * **OS Compatibility**: Linux, macOS, and Windows 11 (requires `winutils.exe` and `hadoop.dll` for local Hadoop filesystem interaction).
 ```
 ### Windows Configuration Note
+
 Ensure `HADOOP_HOME` is defined and points to your Hadoop bin folder:
 ```powershell
 $env:HADOOP_HOME = "C:\hadoop"
